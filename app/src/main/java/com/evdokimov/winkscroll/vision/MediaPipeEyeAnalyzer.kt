@@ -201,8 +201,8 @@ class MediaPipeEyeAnalyzer(
             upperOuter = pt(387),
             upperInner = pt(385),
             innerCorner = pt(362),
-            lowerInner = pt(373),
-            lowerOuter = pt(380),
+            lowerInner = pt(380),
+            lowerOuter = pt(373),
         )
         val yawRatio = EyeMath.computeYawRatio(
             noseTip = pt(1),
@@ -256,6 +256,11 @@ class MediaPipeEyeAnalyzer(
             val h = snapshot.height.toFloat()
 
             if (pts != null && pts.size >= 468) {
+                // Draw vertical EAR chords so any mismatched indices are immediately obvious
+                canvas.drawLine(pts[160].x * w, pts[160].y * h, pts[144].x * w, pts[144].y * h, rightEyePaint)
+                canvas.drawLine(pts[158].x * w, pts[158].y * h, pts[153].x * w, pts[153].y * h, rightEyePaint)
+                canvas.drawLine(pts[387].x * w, pts[387].y * h, pts[373].x * w, pts[373].y * h, leftEyePaint)
+                canvas.drawLine(pts[385].x * w, pts[385].y * h, pts[380].x * w, pts[380].y * h, leftEyePaint)
                 for (i in intArrayOf(33, 160, 158, 133, 153, 144)) {
                     canvas.drawCircle(pts[i].x * w, pts[i].y * h, 3.5f, rightEyePaint)
                 }

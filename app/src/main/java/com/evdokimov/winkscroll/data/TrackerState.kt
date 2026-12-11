@@ -54,9 +54,9 @@ object TrackerBus {
     fun loadConfig(context: Context) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val cfg = WinkConfig(
-            minHoldMs = prefs.getLong("minHoldMs", 150L).coerceIn(80L, 600L),
+            minHoldMs = prefs.getLong("minHoldMs", 160L).coerceIn(80L, 600L),
             cooldownMs = prefs.getLong("cooldownMs", 1000L).coerceIn(400L, 3000L),
-            closeThreshold = prefs.getFloat("closeThreshold", 0.55f).coerceIn(0.40f, 0.85f),
+            closeThreshold = prefs.getFloat("closeThreshold", 0.58f).coerceIn(0.40f, 0.85f),
             openMaxThreshold = prefs.getFloat("openMaxThreshold", 0.38f).coerceIn(0.18f, 0.45f),
             swapEyes = prefs.getBoolean("swapEyes", false),
             rightWinkAction = runCatching {

@@ -13,11 +13,11 @@ enum class ScrollCommand {
 }
 
 data class WinkConfig(
-    val minHoldMs: Long = 150L,
+    val minHoldMs: Long = 160L,
     val cooldownMs: Long = 1000L,
-    val closeThreshold: Float = 0.55f,
+    val closeThreshold: Float = 0.58f,
     val openMaxThreshold: Float = 0.38f,
-    val minAsymmetryDelta: Float = 0.24f,
+    val minAsymmetryDelta: Float = 0.32f,
     val maxYawRatio: Float = 0.30f,
     val swapEyes: Boolean = false,
     val rightWinkAction: ScrollCommand = ScrollCommand.NEXT_VIDEO,

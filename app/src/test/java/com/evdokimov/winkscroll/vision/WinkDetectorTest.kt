@@ -180,7 +180,7 @@ class WinkDetectorTest {
                 EyeFrameSample(
                     timestampMs = t,
                     faceDetected = true,
-                    leftEar = 0.42f,
+                    leftEar = 0.22f,
                     rightEar = 0.21f,
                     leftBlinkBlendshape = 0.21f,
                     rightBlinkBlendshape = 0.20f,
@@ -190,14 +190,31 @@ class WinkDetectorTest {
             t += 50L
         }
 
-        // Observed wink frame: right EAR=0.09 (closed), left EAR=0.37 (open) with b=0.58 cross-talk
+        // Simulated natural bilateral blink even with asymmetrical blink timing
+        repeat(6) {
+            val res = detector.processFrame(
+                EyeFrameSample(
+                    timestampMs = t,
+                    faceDetected = true,
+                    leftEar = 0.06f,
+                    rightEar = 0.04f,
+                    leftBlinkBlendshape = 0.78f,
+                    rightBlinkBlendshape = 0.81f,
+                    yawRatio = -0.02f,
+                )
+            )
+            assertNull("Bilateral blink must NEVER fire", res.triggeredCommand)
+            t += 50L
+        }
+
+        // Observed wink frame: right EAR=0.09 (closed), left EAR=0.19 (open vs 0.21 baseline) with b=0.58 bleed
         var fired = false
         repeat(6) {
             val res = detector.processFrame(
                 EyeFrameSample(
                     timestampMs = t,
                     faceDetected = true,
-                    leftEar = 0.37f,
+                    leftEar = 0.19f,
                     rightEar = 0.09f,
                     leftBlinkBlendshape = 0.58f,
                     rightBlinkBlendshape = 0.46f,

@@ -125,7 +125,8 @@ class WinkDetectorTest {
         assertEquals(TrackingStatus.Ready, ready.status)
         t += 50L
 
-        // Left wink should now fire PREV_VIDEO
+        // Left wink should now fire PREV_VIDEO when enabled in config
+        detector.updateConfig(WinkConfig(minHoldMs = 180L, cooldownMs = 1000L, leftWinkAction = ScrollCommand.PREV_VIDEO))
         var leftFired = false
         repeat(6) {
             val res = detector.processFrame(

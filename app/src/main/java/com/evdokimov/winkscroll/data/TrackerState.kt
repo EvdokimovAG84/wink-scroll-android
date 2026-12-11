@@ -58,8 +58,8 @@ object TrackerBus {
                 ScrollCommand.valueOf(prefs.getString("rightAction", ScrollCommand.NEXT_VIDEO.name)!!)
             }.getOrDefault(ScrollCommand.NEXT_VIDEO),
             leftWinkAction = runCatching {
-                ScrollCommand.valueOf(prefs.getString("leftAction", ScrollCommand.PREV_VIDEO.name)!!)
-            }.getOrDefault(ScrollCommand.PREV_VIDEO),
+                ScrollCommand.valueOf(prefs.getString("leftAction", ScrollCommand.DISABLED.name)!!)
+            }.getOrDefault(ScrollCommand.DISABLED),
         )
         _config.value = cfg
         _overlayEnabled.value = prefs.getBoolean("overlayEnabled", true)

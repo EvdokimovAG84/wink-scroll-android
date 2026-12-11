@@ -20,7 +20,7 @@ data class WinkConfig(
     val maxYawRatio: Float = 0.24f,
     val swapEyes: Boolean = false,
     val rightWinkAction: ScrollCommand = ScrollCommand.NEXT_VIDEO,
-    val leftWinkAction: ScrollCommand = ScrollCommand.PREV_VIDEO,
+    val leftWinkAction: ScrollCommand = ScrollCommand.DISABLED,
 )
 
 data class EyeFrameSample(

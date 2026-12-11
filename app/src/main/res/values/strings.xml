@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">WinkScroll</string>
+    <string name="accessibility_service_label">WinkScroll — автосвайп подмигиванием</string>
+    <string name="accessibility_service_description">Позволяет WinkScroll выполнять жесты пролистывания видео в TikTok и других приложениях по подмигиванию. Содержимое экрана не считывается и никуда не отправляется.</string>
+</resources>

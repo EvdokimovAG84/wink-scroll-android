@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -239,8 +240,9 @@ private fun WinkScrollScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFF0D1017))
+            .systemBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 20.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text(
@@ -305,6 +307,11 @@ private fun WinkScrollScreen(
 
                         EyeMeter("Левый глаз", snap.leftClosedScore, cfg.closeThreshold)
                         EyeMeter("Правый глаз", snap.rightClosedScore, cfg.closeThreshold)
+                        Text(
+                            text = "yaw=%.2f • EAR L=%.2f R=%.2f".format(snap.yawRatio, snap.leftEar, snap.rightEar),
+                            fontSize = 11.sp,
+                            color = Color(0xFF64748B),
+                        )
 
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(

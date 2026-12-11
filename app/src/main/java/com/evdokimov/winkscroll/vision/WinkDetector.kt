@@ -17,7 +17,7 @@ data class WinkConfig(
     val cooldownMs: Long = 1100L,
     val closeThreshold: Float = 0.60f,
     val openMaxThreshold: Float = 0.34f,
-    val maxYawRatio: Float = 0.24f,
+    val maxYawRatio: Float = 0.30f,
     val swapEyes: Boolean = false,
     val rightWinkAction: ScrollCommand = ScrollCommand.NEXT_VIDEO,
     val leftWinkAction: ScrollCommand = ScrollCommand.DISABLED,
@@ -49,6 +49,11 @@ data class WinkEvaluation(
     val rightClosedScore: Float,
     val baselineLeftEar: Float,
     val baselineRightEar: Float,
+    val leftEar: Float = 0f,
+    val rightEar: Float = 0f,
+    val leftBlend: Float = -1f,
+    val rightBlend: Float = -1f,
+    val yawRatio: Float = 0f,
     val triggeredCommand: ScrollCommand? = null,
 )
 
@@ -90,7 +95,7 @@ class WinkDetector(
         if (!sample.faceDetected) {
             state = State.IDLE
             candidateSide = null
-            return evalResult(TrackingStatus.NoFace, 0f, 0f)
+            return evalResult(sample, TrackingStatus.NoFace, 0f, 0f)
         }
 
         if (kotlin.math.abs(sample.yawRatio) > config.maxYawRatio) {
@@ -98,7 +103,7 @@ class WinkDetector(
                 state = State.IDLE
                 candidateSide = null
             }
-            return evalResult(TrackingStatus.HeadTurned, 0f, 0f)
+            return evalResult(sample, TrackingStatus.HeadTurned, 0f, 0f)
         }
 
         val rawLeftEar = if (config.swapEyes) sample.rightEar else sample.leftEar
@@ -130,6 +135,7 @@ class WinkDetector(
 
         if (calibrationSamples < CALIBRATION_MIN_READY) {
             return evalResult(
+                sample,
                 TrackingStatus.Calibrating(calibrationSamples.toFloat() / CALIBRATION_MIN_READY),
                 leftScore,
                 rightScore,
@@ -152,9 +158,9 @@ class WinkDetector(
                 val cooldownDone = (sample.timestampMs - lastTriggerMs) >= config.cooldownMs
                 if (bothOpen && cooldownDone) {
                     state = State.IDLE
-                    evalResult(TrackingStatus.Ready, leftScore, rightScore)
+                    evalResult(sample, TrackingStatus.Ready, leftScore, rightScore)
                 } else {
-                    evalResult(TrackingStatus.CooldownWaitOpen, leftScore, rightScore)
+                    evalResult(sample, TrackingStatus.CooldownWaitOpen, leftScore, rightScore)
                 }
             }
 
@@ -163,9 +169,9 @@ class WinkDetector(
                     state = State.CANDIDATE
                     candidateSide = activeSide
                     candidateStartMs = sample.timestampMs
-                    evalResult(TrackingStatus.WinkHolding(activeSide, 0f), leftScore, rightScore)
+                    evalResult(sample, TrackingStatus.WinkHolding(activeSide, 0f), leftScore, rightScore)
                 } else {
-                    evalResult(TrackingStatus.Ready, leftScore, rightScore)
+                    evalResult(sample, TrackingStatus.Ready, leftScore, rightScore)
                 }
             }
 
@@ -174,7 +180,7 @@ class WinkDetector(
                     // Cancelled: eye opened early or turned into a bilateral blink
                     state = State.IDLE
                     candidateSide = null
-                    evalResult(TrackingStatus.Ready, leftScore, rightScore)
+                    evalResult(sample, TrackingStatus.Ready, leftScore, rightScore)
                 } else {
                     val heldMs = sample.timestampMs - candidateStartMs
                     val progress = (heldMs.toFloat() / config.minHoldMs.coerceAtLeast(1L)).coerceIn(0f, 1f)
@@ -185,16 +191,17 @@ class WinkDetector(
                         candidateSide = null
                         if (cmd != ScrollCommand.DISABLED) {
                             evalResult(
+                                sample,
                                 TrackingStatus.Triggered(activeSide, cmd),
                                 leftScore,
                                 rightScore,
                                 triggeredCommand = cmd,
                             )
                         } else {
-                            evalResult(TrackingStatus.CooldownWaitOpen, leftScore, rightScore)
+                            evalResult(sample, TrackingStatus.CooldownWaitOpen, leftScore, rightScore)
                         }
                     } else {
-                        evalResult(TrackingStatus.WinkHolding(activeSide, progress), leftScore, rightScore)
+                        evalResult(sample, TrackingStatus.WinkHolding(activeSide, progress), leftScore, rightScore)
                     }
                 }
             }
@@ -216,6 +223,7 @@ class WinkDetector(
     }
 
     private fun evalResult(
+        sample: EyeFrameSample,
         status: TrackingStatus,
         leftScore: Float,
         rightScore: Float,
@@ -226,6 +234,11 @@ class WinkDetector(
         rightClosedScore = rightScore,
         baselineLeftEar = leftBaselineEar,
         baselineRightEar = rightBaselineEar,
+        leftEar = sample.leftEar,
+        rightEar = sample.rightEar,
+        leftBlend = sample.leftBlinkBlendshape,
+        rightBlend = sample.rightBlinkBlendshape,
+        yawRatio = sample.yawRatio,
         triggeredCommand = triggeredCommand,
     )
 

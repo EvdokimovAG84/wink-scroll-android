@@ -10,7 +10,9 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
+import android.util.Log
 import android.util.Size
 import android.view.Gravity
 import android.view.MotionEvent
@@ -37,6 +39,10 @@ import com.evdokimov.winkscroll.vision.WinkDetector
 import com.evdokimov.winkscroll.vision.WinkEvaluation
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -59,6 +65,8 @@ class WinkTrackerService : LifecycleService() {
 
     @Volatile
     private var isPaused: Boolean = false
+    private var lastLogMs: Long = 0L
+    private var lastLoggedState: String = ""
 
     override fun onCreate() {
         super.onCreate()
@@ -180,8 +188,34 @@ class WinkTrackerService : LifecycleService() {
         if (isPaused) return
         val eval: WinkEvaluation = detector.processFrame(sample)
         val cmd = eval.triggeredCommand
+        analyzer?.maybeSaveDiagnosticFrame(eval, force = cmd != null)
+
+        val now = SystemClock.uptimeMillis()
+        val stateName = eval.status::class.simpleName ?: "Unknown"
+        if (cmd != null || stateName != lastLoggedState || now - lastLogMs >= 500L) {
+            lastLogMs = now
+            lastLoggedState = stateName
+            val line = String.format(
+                Locale.US,
+                "st=%s yaw=%.2f L[s=%.2f e=%.2f b=%.2f] R[s=%.2f e=%.2f b=%.2f]",
+                stateName,
+                eval.yawRatio,
+                eval.leftClosedScore,
+                eval.leftEar,
+                eval.leftBlend,
+                eval.rightClosedScore,
+                eval.rightEar,
+                eval.rightBlend,
+            )
+            Log.i("WinkDebug", line)
+            appendDiagLog(line)
+        }
+
         if (cmd != null) {
             val dispatched = TikTokScrollAccessibilityService.instance?.performScroll(cmd) == true
+            val cmdMsg = "TRIGGER cmd=$cmd dispatched=$dispatched acc=${TikTokScrollAccessibilityService.instance != null}"
+            Log.i("WinkDebug", cmdMsg)
+            appendDiagLog(cmdMsg)
             val cmdLabel = when (cmd) {
                 ScrollCommand.NEXT_VIDEO -> if (dispatched) "⏭️ Следующее видео" else "⚠️ Включи Спец. возможности"
                 ScrollCommand.PREV_VIDEO -> if (dispatched) "⏮️ Предыдущее видео" else "⚠️ Включи Спец. возможности"
@@ -193,6 +227,11 @@ class WinkTrackerService : LifecycleService() {
                     status = eval.status,
                     leftClosedScore = eval.leftClosedScore,
                     rightClosedScore = eval.rightClosedScore,
+                    leftEar = eval.leftEar,
+                    rightEar = eval.rightEar,
+                    leftBlend = eval.leftBlend,
+                    rightBlend = eval.rightBlend,
+                    yawRatio = eval.yawRatio,
                     baselineLeftEar = eval.baselineLeftEar,
                     baselineRightEar = eval.baselineRightEar,
                     scrollCount = if (dispatched) snap.scrollCount + 1 else snap.scrollCount,
@@ -206,6 +245,11 @@ class WinkTrackerService : LifecycleService() {
                     status = eval.status,
                     leftClosedScore = eval.leftClosedScore,
                     rightClosedScore = eval.rightClosedScore,
+                    leftEar = eval.leftEar,
+                    rightEar = eval.rightEar,
+                    leftBlend = eval.leftBlend,
+                    rightBlend = eval.rightBlend,
+                    yawRatio = eval.yawRatio,
                     baselineLeftEar = eval.baselineLeftEar,
                     baselineRightEar = eval.baselineRightEar,
                     accessibilityReady = TikTokScrollAccessibilityService.instance != null,
@@ -213,6 +257,19 @@ class WinkTrackerService : LifecycleService() {
             }
         }
         pillView?.post { refreshPillText(eval.status) }
+    }
+
+    private fun appendDiagLog(msg: String) {
+        try {
+            val diagDir = File(getExternalFilesDir(null), "diag").apply { mkdirs() }
+            val logFile = File(diagDir, "events.log")
+            if (logFile.exists() && logFile.length() > 180_000L) {
+                logFile.writeText("--- rotated ---\n")
+            }
+            val ts = SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(Date())
+            logFile.appendText("$ts $msg\n")
+        } catch (_: Throwable) {
+        }
     }
 
     private fun showFloatingPill() {

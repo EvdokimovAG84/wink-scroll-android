@@ -169,4 +169,44 @@ class WinkDetectorTest {
             t += 50L
         }
     }
+
+    @Test
+    fun `real OnePlus 13 telemetry right wink fires despite left cheek-squint blendshape bleed`() {
+        val detector = WinkDetector()
+        var t = 0L
+        // Calibrate using real observed open-eye values from latest_frame.jpg
+        repeat(12) {
+            detector.processFrame(
+                EyeFrameSample(
+                    timestampMs = t,
+                    faceDetected = true,
+                    leftEar = 0.42f,
+                    rightEar = 0.21f,
+                    leftBlinkBlendshape = 0.21f,
+                    rightBlinkBlendshape = 0.20f,
+                    yawRatio = -0.05f,
+                )
+            )
+            t += 50L
+        }
+
+        // Observed wink frame: right EAR=0.09 (closed), left EAR=0.37 (open) with b=0.58 cross-talk
+        var fired = false
+        repeat(6) {
+            val res = detector.processFrame(
+                EyeFrameSample(
+                    timestampMs = t,
+                    faceDetected = true,
+                    leftEar = 0.37f,
+                    rightEar = 0.09f,
+                    leftBlinkBlendshape = 0.58f,
+                    rightBlinkBlendshape = 0.46f,
+                    yawRatio = -0.05f,
+                )
+            )
+            if (res.triggeredCommand == ScrollCommand.NEXT_VIDEO) fired = true
+            t += 50L
+        }
+        assertTrue("Right wink must fire even with left blendshape bleed", fired)
+    }
 }

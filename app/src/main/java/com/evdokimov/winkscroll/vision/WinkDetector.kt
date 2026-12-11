@@ -13,10 +13,11 @@ enum class ScrollCommand {
 }
 
 data class WinkConfig(
-    val minHoldMs: Long = 180L,
-    val cooldownMs: Long = 1100L,
-    val closeThreshold: Float = 0.60f,
-    val openMaxThreshold: Float = 0.34f,
+    val minHoldMs: Long = 150L,
+    val cooldownMs: Long = 1000L,
+    val closeThreshold: Float = 0.55f,
+    val openMaxThreshold: Float = 0.38f,
+    val minAsymmetryDelta: Float = 0.24f,
     val maxYawRatio: Float = 0.30f,
     val swapEyes: Boolean = false,
     val rightWinkAction: ScrollCommand = ScrollCommand.NEXT_VIDEO,
@@ -77,6 +78,8 @@ class WinkDetector(
 
     private var leftBaselineEar: Float = DEFAULT_EAR
     private var rightBaselineEar: Float = DEFAULT_EAR
+    private var leftBaselineBlend: Float = DEFAULT_BLEND
+    private var rightBaselineBlend: Float = DEFAULT_BLEND
     private var calibrationSamples: Int = 0
 
     fun updateConfig(newConfig: WinkConfig) {
@@ -87,6 +90,8 @@ class WinkDetector(
         calibrationSamples = 0
         leftBaselineEar = DEFAULT_EAR
         rightBaselineEar = DEFAULT_EAR
+        leftBaselineBlend = DEFAULT_BLEND
+        rightBaselineBlend = DEFAULT_BLEND
         state = State.IDLE
         candidateSide = null
     }
@@ -111,27 +116,37 @@ class WinkDetector(
         val rawLeftBlend = if (config.swapEyes) sample.rightBlinkBlendshape else sample.leftBlinkBlendshape
         val rawRightBlend = if (config.swapEyes) sample.leftBlinkBlendshape else sample.rightBlinkBlendshape
 
-        // Auto-calibrate baseline EAR only when both eyes are reliably open
-        val blendIndicatesOpen = (rawLeftBlend < 0f || rawLeftBlend < 0.26f) &&
-            (rawRightBlend < 0f || rawRightBlend < 0.26f)
-        val earLooksPhysiological = rawLeftEar in 0.16f..0.48f && rawRightEar in 0.16f..0.48f
-        if (blendIndicatesOpen && earLooksPhysiological && kotlin.math.abs(sample.yawRatio) < 0.16f) {
+        // Auto-calibrate baseline EAR & blendshape only when both eyes are reliably open
+        val blendIndicatesOpen = (rawLeftBlend < 0f || rawLeftBlend < 0.38f) &&
+            (rawRightBlend < 0f || rawRightBlend < 0.38f)
+        val earLooksPhysiological = rawLeftEar in 0.14f..0.52f && rawRightEar in 0.14f..0.52f
+        if (blendIndicatesOpen && earLooksPhysiological && kotlin.math.abs(sample.yawRatio) < 0.18f) {
             if (calibrationSamples < CALIBRATION_TARGET) {
                 calibrationSamples++
                 val w = 1f / calibrationSamples
                 leftBaselineEar = if (calibrationSamples == 1) rawLeftEar else leftBaselineEar + w * (rawLeftEar - leftBaselineEar)
                 rightBaselineEar = if (calibrationSamples == 1) rawRightEar else rightBaselineEar + w * (rawRightEar - rightBaselineEar)
+                if (rawLeftBlend >= 0f) {
+                    leftBaselineBlend = if (calibrationSamples == 1) rawLeftBlend else leftBaselineBlend + w * (rawLeftBlend - leftBaselineBlend)
+                }
+                if (rawRightBlend >= 0f) {
+                    rightBaselineBlend = if (calibrationSamples == 1) rawRightBlend else rightBaselineBlend + w * (rawRightBlend - rightBaselineBlend)
+                }
             } else {
-                // Slow adaptation for changing lighting/glasses angle
+                // Slow adaptation for changing lighting/phone angle
                 leftBaselineEar = 0.985f * leftBaselineEar + 0.015f * rawLeftEar
                 rightBaselineEar = 0.985f * rightBaselineEar + 0.015f * rawRightEar
+                if (rawLeftBlend >= 0f) leftBaselineBlend = 0.985f * leftBaselineBlend + 0.015f * rawLeftBlend
+                if (rawRightBlend >= 0f) rightBaselineBlend = 0.985f * rightBaselineBlend + 0.015f * rawRightBlend
             }
-            leftBaselineEar = leftBaselineEar.coerceIn(0.18f, 0.42f)
-            rightBaselineEar = rightBaselineEar.coerceIn(0.18f, 0.42f)
+            leftBaselineEar = leftBaselineEar.coerceIn(0.16f, 0.45f)
+            rightBaselineEar = rightBaselineEar.coerceIn(0.16f, 0.45f)
+            leftBaselineBlend = leftBaselineBlend.coerceIn(0.02f, 0.32f)
+            rightBaselineBlend = rightBaselineBlend.coerceIn(0.02f, 0.32f)
         }
 
-        val leftScore = computeClosedScore(rawLeftEar, leftBaselineEar, rawLeftBlend)
-        val rightScore = computeClosedScore(rawRightEar, rightBaselineEar, rawRightBlend)
+        val leftScore = computeClosedScore(rawLeftEar, leftBaselineEar, rawLeftBlend, leftBaselineBlend)
+        val rightScore = computeClosedScore(rawRightEar, rightBaselineEar, rawRightBlend, rightBaselineBlend)
 
         if (calibrationSamples < CALIBRATION_MIN_READY) {
             return evalResult(
@@ -142,8 +157,12 @@ class WinkDetector(
             )
         }
 
-        val rightWinkActive = rightScore >= config.closeThreshold && leftScore <= config.openMaxThreshold
-        val leftWinkActive = leftScore >= config.closeThreshold && rightScore <= config.openMaxThreshold
+        val rightWinkActive = rightScore >= config.closeThreshold &&
+            leftScore <= config.openMaxThreshold &&
+            (rightScore - leftScore) >= config.minAsymmetryDelta
+        val leftWinkActive = leftScore >= config.closeThreshold &&
+            rightScore <= config.openMaxThreshold &&
+            (leftScore - rightScore) >= config.minAsymmetryDelta
         val bothOpen = leftScore <= config.openMaxThreshold && rightScore <= config.openMaxThreshold
 
         // Strict mutual exclusion: normal bilateral blink keeps both scores high -> neither is active
@@ -213,10 +232,17 @@ class WinkDetector(
         WinkSide.LEFT -> config.leftWinkAction
     }
 
-    private fun computeClosedScore(ear: Float, baselineEar: Float, blinkBlend: Float): Float {
-        val earClosure = ((baselineEar - ear) / (baselineEar * 0.52f)).coerceIn(0f, 1f)
+    private fun computeClosedScore(
+        ear: Float,
+        baselineEar: Float,
+        blinkBlend: Float,
+        baselineBlend: Float,
+    ): Float {
+        // Geometric EAR is free from cheek-squint cross-talk between left and right eyes
+        val earClosure = ((baselineEar - ear) / (baselineEar * 0.50f)).coerceIn(0f, 1f)
         return if (blinkBlend >= 0f) {
-            (0.62f * blinkBlend.coerceIn(0f, 1f) + 0.38f * earClosure).coerceIn(0f, 1f)
+            val relBlend = ((blinkBlend - baselineBlend) / (1f - baselineBlend).coerceAtLeast(0.35f)).coerceIn(0f, 1f)
+            (0.72f * earClosure + 0.28f * relBlend).coerceIn(0f, 1f)
         } else {
             earClosure
         }
@@ -244,6 +270,7 @@ class WinkDetector(
 
     companion object {
         private const val DEFAULT_EAR = 0.28f
+        private const val DEFAULT_BLEND = 0.15f
         private const val CALIBRATION_MIN_READY = 10
         private const val CALIBRATION_TARGET = 25
     }

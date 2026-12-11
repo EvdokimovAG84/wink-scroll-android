@@ -10,7 +10,8 @@
 |---|---|---|---|
 | `v1.0.0` | `2026-12-11` | Первая рабочая сборка: FSM-фильтр подмигивания (EAR + ARKit blendshapes + yaw guard), `CameraX` foreground service, `AccessibilityService` свайпы, плавающий HUD-индикатор и UI настройки под OxygenOS 15 | `4/4` unit-теста · APK `59.37 МБ` |
 | `v1.0.1` | `2026-12-11` | По умолчанию активен только **правый глаз** (`следующее видео`), левый глаз отключён во избежание случайных свайпов (можно включить в настройках) | `4/4` unit-теста · APK `59.37 МБ` (`targetSdk 35`) |
-| **`v1.1.0`** | `2026-12-11` | Исправление портретного поворота фронтальной камеры до нейросети MediaPipe (`HeadTurned`), отступы Android 15 `systemBarsPadding`, живая телеметрия `WinkDebug` + снимок камеры `diag/latest_frame.jpg` с точками глаз | `4/4` unit-теста · APK `59.39 МБ` (`targetSdk 35`) |
+| `v1.1.0` | `2026-12-11` | Исправление портретного поворота фронтальной камеры до нейросети MediaPipe (`HeadTurned`), отступы Android 15 `systemBarsPadding`, живая телеметрия `WinkDebug` + снимок камеры `diag/latest_frame.jpg` с точками глаз | `4/4` unit-теста · APK `59.39 МБ` (`targetSdk 35`) |
+| **`v1.1.1`** | `2026-12-11` | Калибровка базового blendshape + приоритет геометрии EAR (`72% EAR + 28% relBlend`), защита от кросс-засветки противоположного глаза при зажмуривании, удержание `150 мс`, порог `55%` | `5/5` unit-тестов · APK `59.39 МБ` (`targetSdk 35`) |
 
 Подробная история изменений: [CHANGELOG.md](CHANGELOG.md).
 
@@ -33,7 +34,7 @@
 
 ## Установка и настройка на OnePlus 13 (Android 15 / OxygenOS 15)
 
-1. Скачай [`releases/v1.1.0_2026-12-11/WinkScroll-v1.1.0-debug.apk`](releases/v1.1.0_2026-12-11/WinkScroll-v1.1.0-debug.apk) на смартфон (или установи по USB/Wi-Fi: `adb install -r releases\v1.1.0_2026-12-11\WinkScroll-v1.1.0-debug.apk`).
+1. Скачай [`releases/v1.1.1_2026-12-11/WinkScroll-v1.1.1-debug.apk`](releases/v1.1.1_2026-12-11/WinkScroll-v1.1.1-debug.apk) на смартфон (или установи по USB/Wi-Fi: `adb install -r releases\v1.1.1_2026-12-11\WinkScroll-v1.1.1-debug.apk`).
 2. Открой **WinkScroll** и выдай **Камеру** + **Уведомления**.
 3. **Включи «Специальные возможности»** (при установке APK вручную Android 15 скрывает переключатель):
    - Открой в приложении кнопку **«Сведения о приложении (⋮)»** $\rightarrow$ нажми **`⋮`** в правом верхнем углу $\rightarrow$ **«Разрешить доступ к ограниченным настройкам»** *(при установке через `adb install` этот шаг не требуется)*.
@@ -63,8 +64,8 @@ wink-scroll-android/
 │           ├── MediaPipeEyeAnalyzer.kt             # Поток анализа кадров ~20 FPS
 │           └── WinkDetector.kt                     # Конечный автомат (FSM)
 ├── app/src/test/java/.../WinkDetectorTest.kt     # JUnit-тесты FSM
-└── releases/v1.1.0_2026-12-11/
-    └── WinkScroll-v1.1.0-debug.apk                 # Готовый APK для установки
+└── releases/v1.1.1_2026-12-11/
+    └── WinkScroll-v1.1.1-debug.apk                 # Готовый APK для установки
 ```
 
 ---
